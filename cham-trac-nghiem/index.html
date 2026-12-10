@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>Chấm trắc nghiệm</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- ========== QUÉT ========== -->
+  <section id="scan" class="screen active">
+    <div class="camera">
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="overlay"></canvas>
+      <div class="guide"><span>Đặt phiếu trả lời nằm trọn trong khung</span></div>
+    </div>
+    <header class="topbar">
+      <h1>Chấm trắc nghiệm</h1>
+      <div class="actions">
+        <button id="btnHistory" class="icon-btn" title="Lịch sử">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          <span id="badge" class="badge" hidden>0</span>
+        </button>
+        <button id="btnSettings" class="icon-btn" title="Cài đặt">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
+        </button>
+      </div>
+    </header>
+    <div id="setupBanner" class="banner" hidden></div>
+    <footer class="bottombar">
+      <div id="status" class="status">Đang mở camera…</div>
+      <div class="controls">
+        <button id="btnTorch" class="round small" title="Đèn flash" hidden>
+          <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+        </button>
+        <button id="btnShutter" class="shutter" title="Chụp"></button>
+        <label class="auto"><input type="checkbox" id="autoCapture" checked> Tự chụp</label>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ========== XÁC NHẬN ========== -->
+  <section id="review" class="screen page">
+    <header class="pagebar">
+      <button id="btnRetake" class="text-btn">‹ Chụp lại</button>
+      <h2>Kiểm tra phiếu</h2>
+      <span></span>
+    </header>
+    <div class="page-body">
+      <div class="summary card">
+        <div class="score"><span id="rvTotal">–</span><small>/10</small></div>
+        <div class="fields">
+          <label>SBD <input id="rvSBD" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+          <label>Mã đề <input id="rvMade" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+          <div id="rvSBDInfo" class="muted"></div>
+          <div class="muted">P.I: <b id="rvP1">–</b> · P.II: <b id="rvP2">–</b></div>
+        </div>
+      </div>
+      <ul id="rvIssues" class="issues"></ul>
+      <div class="sheet-wrap" id="sheetWrap">
+        <canvas id="sheetCanvas"></canvas>
+      </div>
+      <p class="hint">Chạm vào ảnh để phóng to. Bấm vào đáp án bên dưới để sửa nếu app đọc sai.
+        <span class="legend"><i class="lg ok"></i>đúng <i class="lg bad"></i>sai <i class="lg key"></i>đáp án <i class="lg warn"></i>cần xem</span></p>
+      <h3>Phần I</h3>
+      <div id="edP1" class="grid p1"></div>
+      <h3>Phần II</h3>
+      <div id="edP2" class="grid p2"></div>
+    </div>
+    <footer class="savebar">
+      <button id="btnSave" class="primary">Lưu &amp; chụp tiếp</button>
+    </footer>
+  </section>
+
+  <!-- ========== CÀI ĐẶT ========== -->
+  <section id="settings" class="screen page">
+    <header class="pagebar">
+      <button class="text-btn back">‹ Quay lại</button>
+      <h2>Cài đặt</h2>
+      <span></span>
+    </header>
+    <div class="page-body">
+      <div class="card">
+        <h3>1. File đáp án (CSV)</h3>
+        <p class="muted">Các cột: MaDe, I.1…I.24, II.1a…II.4d. File chỉ lưu trên máy này.</p>
+        <input type="file" id="csvFile" accept=".csv,text/csv">
+        <p id="csvStatus" class="muted"></p>
+      </div>
+      <div class="card">
+        <h3>2. Google Sheets</h3>
+        <label class="block">URL Apps Script (Web App)
+          <input id="setUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+        </label>
+        <label class="block">Mã bí mật (giống MA_BI_MAT trong script)
+          <input id="setKey" type="text" autocomplete="off">
+        </label>
+        <div class="row">
+          <button id="btnSaveSettings" class="primary">Lưu</button>
+          <button id="btnPing">Kiểm tra kết nối</button>
+        </div>
+        <p id="pingStatus" class="muted"></p>
+      </div>
+      <div class="card">
+        <h3>Hướng dẫn</h3>
+        <p class="muted">Cách tạo Apps Script và lấy URL: xem file <b>HUONG_DAN.md</b> đi kèm app.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== LỊCH SỬ ========== -->
+  <section id="history" class="screen page">
+    <header class="pagebar">
+      <button class="text-btn back">‹ Quay lại</button>
+      <h2>Đã chấm</h2>
+      <span></span>
+    </header>
+    <div class="page-body">
+      <div class="row">
+        <button id="btnFlush" class="primary">Gửi lại phiếu chưa gửi</button>
+        <button id="btnClearSent">Xoá phiếu đã gửi</button>
+      </div>
+      <p id="histSummary" class="muted"></p>
+      <ul id="histList" class="hist"></ul>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" hidden></div>
+  <canvas id="work" hidden></canvas>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
