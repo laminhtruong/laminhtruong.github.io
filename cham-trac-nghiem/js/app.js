@@ -42,7 +42,7 @@ function updateExam() {
   const local = store.isLocal(), { name } = store.currentExam();
   $('#btnExam').textContent = `Đợt: ${name} ▾`;
   document.querySelectorAll('.exam-name').forEach((e) => { e.textContent = name; });
-  $('#btnExam').hidden = $('#setExam').hidden = $('#histExam').hidden = !local;
+  $('#btnExam').hidden = $('#setExam').hidden = $('#histExam').hidden = $('#rvExam').hidden = !local;
 }
 
 function updateBanner() {

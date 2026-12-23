@@ -51,6 +51,7 @@
       <span></span>
     </header>
     <div class="page-body">
+      <p id="rvExam" class="exam-line"><span>Đang chấm đợt: <b class="exam-name"></b></span></p>
       <div class="summary card">
         <div class="score"><span id="rvTotal">–</span><small>/10</small></div>
         <div class="fields">
@@ -160,6 +161,18 @@
 
   <div id="toast" class="toast" hidden></div>
   <canvas id="work" hidden></canvas>
+  <script>
+    // Có bản mới thì tải lại trang để HTML và JS cùng phiên bản. Đợi về màn hình chụp để không mất phiếu đang kiểm tra.
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        const timer = setInterval(() => {
+          if (!document.querySelector('#scan.active')) return;
+          clearInterval(timer);
+          location.reload();
+        }, 300);
+      }, { once: true });
+    }
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
