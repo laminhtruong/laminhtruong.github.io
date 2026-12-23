@@ -2,6 +2,7 @@ import { TEMPLATE as T } from './template.js';
 import { rgbaToGray, locateSheet, scanImage } from './omr.js';
 import { parseAnswerCSV, grade, answersFromRead, parseSBD, fmtP1, fmtP2 } from './grading.js';
 import * as store from './store.js';
+import { buildXlsx } from './export.js';
 
 const $ = (s) => document.querySelector(s);
 const P1L = ['A', 'B', 'C', 'D'];
@@ -37,7 +38,7 @@ function updateBanner() {
   const b = $('#setupBanner');
   const msgs = [];
   if (!store.getAnswerKeys()) msgs.push('Chưa có file đáp án.');
-  if (!store.getSettings().url) msgs.push('Chưa kết nối Google Sheets.');
+  if (!store.isLocal() && !store.getSettings().url) msgs.push('Chưa kết nối Google Sheets.');
   b.hidden = !msgs.length;
   b.innerHTML = msgs.length ? `${msgs.join(' ')}<br><button id="goSettings">Mở Cài đặt</button>` : '';
   if (msgs.length) $('#goSettings').onclick = () => show('settings');
@@ -351,12 +352,19 @@ $('#btnSave').addEventListener('click', () => {
   const sb = parseSBD(cur.sbd);
   if (!key || sb.error) return;
   const g = grade(key, cur.answers);
-  const rec = store.addRecord({
-    sbd: cur.sbd, khoi: sb.khoi, lop: sb.lop, stt: sb.stt, made: cur.made,
-    p1Score: g.p1Score, p2Score: g.p2Score, total: g.total, p1Correct: g.p1Correct,
-    p1Answers: fmtP1(cur.answers.p1), p2Answers: fmtP2(cur.answers.p2),
-    time: new Date().toISOString(),
-  });
+  let rec;
+  try {
+    rec = store.addRecord({
+      sbd: cur.sbd, khoi: sb.khoi, lop: sb.lop, stt: sb.stt, made: cur.made,
+      p1Score: g.p1Score, p2Score: g.p2Score, total: g.total, p1Correct: g.p1Correct,
+      p1Answers: fmtP1(cur.answers.p1), p2Answers: fmtP2(cur.answers.p2),
+      time: new Date().toISOString(),
+    });
+  } catch {
+    toast('Bộ nhớ trình duyệt đã đầy, phiếu CHƯA được lưu. Vào Đã chấm, tải file Excel rồi xoá bớt phiếu cũ.', 7000);
+    return;
+  }
+  navigator.storage?.persist?.().catch(() => {}); // xin trình duyệt đừng tự dọn dữ liệu
   toast(`Đã lưu SBD ${rec.sbd}: ${rec.total} điểm`);
   cur = null;
   show('scan');
@@ -367,8 +375,19 @@ $('#btnSave').addEventListener('click', () => {
 });
 
 // ================= cài đặt =================
+function renderMode() {
+  const { mode } = store.getSettings();
+  document.querySelectorAll('input[name=mode]').forEach((r) => { r.checked = r.value === mode; });
+  $('#sheetsForm').hidden = mode !== 'sheets';
+  $('#localNote').hidden = mode !== 'local';
+}
+document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', () => {
+  store.setSettings({ ...store.getSettings(), mode: r.value });
+  renderMode();
+}));
 function renderSettings() {
   const s = store.getSettings();
+  renderMode();
   $('#setUrl').value = s.url;
   $('#setKey').value = s.key;
   const ak = store.getAnswerKeys();
@@ -412,9 +431,13 @@ $('#btnPing').addEventListener('click', async () => {
 // ================= lịch sử =================
 function renderHistory() {
   const h = store.getHistory();
-  const pend = h.filter((r) => r.status !== 'sent').length;
-  $('#histSummary').textContent = `${h.length} phiếu trên máy này · ${pend} chưa gửi`;
-  const label = { sent: 'Đã gửi', pending: 'Chờ gửi', error: 'Lỗi gửi' };
+  const local = store.isLocal();
+  const unsent = h.filter((r) => r.status !== 'sent').length;
+  $('#histSummary').textContent = `${h.length} phiếu trên máy này${local ? '' : ` · ${unsent} chưa gửi`}`;
+  $('#btnExport').disabled = $('#btnClearAll').disabled = !h.length;
+  $('#btnFlush').hidden = $('#btnClearSent').hidden = local;
+  $('#btnClearAll').hidden = !local;
+  const label = { local: 'Trên máy', sent: 'Đã gửi', pending: 'Chờ gửi', error: 'Lỗi gửi' };
   $('#histList').innerHTML = h.map((r) => `<li>
       <div class="main"><b>${r.sbd}</b> <span class="muted">Lớp ${r.khoi}-${r.lop} · Mã ${r.made}</span><br>
         <span class="tag ${r.status}">${label[r.status]}</span>
@@ -423,8 +446,34 @@ function renderHistory() {
       <div class="pt">${r.total}</div></li>`).join('') || '<p class="muted">Chưa có phiếu nào.</p>';
   updateBadge();
 }
+$('#btnExport').addEventListener('click', async () => {
+  try {
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    const name = `Diem_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.xlsx`;
+    const file = new File([buildXlsx(store.getHistory())], name,
+      { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    // iPhone mở app từ màn hình chính không tải file trực tiếp ổn định → dùng bảng chia sẻ (Lưu vào Tệp)
+    if (navigator.standalone && navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast(`Đã xuất ${name}`);
+  } catch (e) {
+    if (e.name !== 'AbortError') toast('Không xuất được file: ' + (e.message || e), 5000);
+  }
+});
+$('#btnClearAll').addEventListener('click', () => {
+  if (confirm(`Xoá toàn bộ ${store.getHistory().length} phiếu trên máy này? Không khôi phục được. Hãy chắc chắn đã tải file Excel về.`)) {
+    store.clearAll(); renderHistory();
+  }
+});
 $('#btnFlush').addEventListener('click', async () => {
   $('#btnFlush').disabled = true;
+  store.queueLocal();
   const r = await store.flushQueue(renderHistory);
   $('#btnFlush').disabled = false;
   renderHistory();

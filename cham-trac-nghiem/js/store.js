@@ -1,28 +1,36 @@
-// Lưu cài đặt, đáp án, lịch sử chấm trên máy (localStorage) và gửi điểm lên Google Sheets.
+// Lưu cài đặt, đáp án, lịch sử chấm trên máy (localStorage) và gửi điểm lên Google Sheets (nếu chọn).
 
 const K_SETTINGS = 'omr.settings';
 const K_KEYS = 'omr.answerKeys';
 const K_HISTORY = 'omr.history';
-const MAX_HISTORY = 1000;
+const MAX_HISTORY = 1000; // chỉ áp dụng cho phiếu đã gửi lên Sheets
 
 const load = (k, def) => {
   try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; }
 };
 const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
-export const getSettings = () => load(K_SETTINGS, { url: '', key: '', autoCapture: true });
+/** mode: 'local' = chỉ lưu trên máy, 'sheets' = gửi lên Google Sheets. Bản cũ chưa có mode: có URL thì là sheets. */
+export const getSettings = () => {
+  const s = load(K_SETTINGS, { url: '', key: '', autoCapture: true });
+  return { ...s, mode: s.mode ?? (s.url ? 'sheets' : 'local') };
+};
+export const isLocal = () => getSettings().mode === 'local';
 export const setSettings = (s) => save(K_SETTINGS, s);
 
 export const getAnswerKeys = () => load(K_KEYS, null); // { name, loadedAt, keys }
 export const setAnswerKeys = (v) => save(K_KEYS, v);
 
 export const getHistory = () => load(K_HISTORY, []);
-const setHistory = (h) => save(K_HISTORY, h.slice(0, MAX_HISTORY));
+// Phiếu chưa gửi chỉ có trên máy này nên không bao giờ tự xoá
+const setHistory = (h) => save(K_HISTORY, h.filter((r, i) => i < MAX_HISTORY || r.status !== 'sent'));
 
 /** Thêm bản ghi mới (đầu danh sách). Trả về bản ghi. */
 export function addRecord(record) {
-  const h = getHistory();
-  const rec = { ...record, id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, status: 'pending', error: '' };
+  const local = isLocal();
+  // Lưu trên máy: chấm lại cùng SBD thì thay bản cũ
+  const h = getHistory().filter((r) => !local || r.sbd !== record.sbd);
+  const rec = { ...record, id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, status: local ? 'local' : 'pending', error: '' };
   h.unshift(rec);
   setHistory(h);
   return rec;
@@ -38,7 +46,16 @@ export function clearSent() {
   setHistory(getHistory().filter((r) => r.status !== 'sent'));
 }
 
-export const pendingCount = () => getHistory().filter((r) => r.status !== 'sent').length;
+export const clearAll = () => setHistory([]);
+
+const isPending = (r) => r.status === 'pending' || r.status === 'error';
+/** Số phiếu đang chờ gửi (luôn là 0 khi chỉ lưu trên máy) */
+export const pendingCount = () => (isLocal() ? 0 : getHistory().filter(isPending).length);
+
+/** Đưa các phiếu chỉ lưu trên máy vào hàng đợi gửi */
+export function queueLocal() {
+  setHistory(getHistory().map((r) => (r.status === 'local' ? { ...r, status: 'pending' } : r)));
+}
 
 /** SBD đã được chấm trước đó (trong lịch sử máy này)? */
 export const findBySBD = (sbd) => getHistory().find((r) => r.sbd === sbd);
@@ -63,9 +80,10 @@ let flushing = null;
 /** Gửi tất cả bản ghi chưa gửi, lần lượt. onChange được gọi sau mỗi bản ghi. */
 export function flushQueue(onChange = () => {}) {
   if (flushing) return flushing;
+  if (isLocal()) return Promise.resolve({ sent: 0, failed: 0 });
   flushing = (async () => {
     let sent = 0, failed = 0;
-    const pending = getHistory().filter((r) => r.status !== 'sent').reverse(); // cũ trước
+    const pending = getHistory().filter(isPending).reverse(); // cũ trước
     for (const r of pending) {
       if (!navigator.onLine) { failed += 1; continue; }
       try {

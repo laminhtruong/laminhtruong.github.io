@@ -90,7 +90,15 @@
         <p id="csvStatus" class="muted"></p>
       </div>
       <div class="card">
-        <h3>2. Google Sheets</h3>
+        <h3>2. Nơi lưu điểm</h3>
+        <label class="option"><input type="radio" name="mode" value="local">
+          <span><b>Chỉ lưu trên máy này</b><br><span class="muted">Không cần cài đặt gì. Tải điểm về bằng file Excel trong mục Đã chấm.</span></span>
+        </label>
+        <label class="option"><input type="radio" name="mode" value="sheets">
+          <span><b>Google Sheets</b><br><span class="muted">Tự gửi điểm lên file Sheets của bạn. Cần tạo Apps Script trước.</span></span>
+        </label>
+        <p id="localNote" class="muted">Xoá dữ liệu trình duyệt sẽ làm mất điểm. Hãy tải file Excel về sau mỗi buổi chấm.</p>
+        <div id="sheetsForm">
         <label class="block">URL Apps Script (Web App)
           <input id="setUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
         </label>
@@ -102,10 +110,8 @@
           <button id="btnPing">Kiểm tra kết nối</button>
         </div>
         <p id="pingStatus" class="muted"></p>
-      </div>
-      <div class="card">
-        <h3>Hướng dẫn</h3>
         <p class="muted">Cách tạo Apps Script và lấy URL: xem file <b>HUONG_DAN.md</b> đi kèm app.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -119,8 +125,10 @@
     </header>
     <div class="page-body">
       <div class="row">
-        <button id="btnFlush" class="primary">Gửi lại phiếu chưa gửi</button>
+        <button id="btnExport" class="primary">Tải file Excel</button>
+        <button id="btnFlush">Gửi phiếu chưa gửi</button>
         <button id="btnClearSent">Xoá phiếu đã gửi</button>
+        <button id="btnClearAll">Xoá tất cả</button>
       </div>
       <p id="histSummary" class="muted"></p>
       <ul id="histList" class="hist"></ul>

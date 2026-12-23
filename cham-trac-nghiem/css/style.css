@@ -98,6 +98,8 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
 .card h3 { margin-top: 0; }
 label.block { display: block; margin: 10px 0; font-size: 14px; }
 label.block input { margin-top: 4px; }
+label.option { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; cursor: pointer; }
+label.option input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }
 
 /* ---------- Xác nhận ---------- */
 .summary { display: flex; gap: 14px; align-items: center; }
@@ -149,6 +151,7 @@ label.block input { margin-top: 4px; }
 .hist .pt { font-size: 20px; font-weight: 800; color: var(--brand); }
 .tag { font-size: 11px; padding: 2px 8px; border-radius: 99px; display: inline-block; }
 .tag.sent { background: #dcfce7; color: #166534; }
+.tag.local { background: #e2e8f0; color: #334155; }
 .tag.pending { background: #e0e7ff; color: #3730a3; }
 .tag.error { background: #fee2e2; color: #991b1b; }
 
