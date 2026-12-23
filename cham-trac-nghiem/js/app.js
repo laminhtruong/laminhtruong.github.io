@@ -2,7 +2,7 @@ import { TEMPLATE as T } from './template.js';
 import { rgbaToGray, locateSheet, scanImage } from './omr.js';
 import { parseAnswerCSV, grade, answersFromRead, parseSBD, fmtP1, fmtP2 } from './grading.js';
 import * as store from './store.js';
-import { buildXlsx } from './export.js';
+import { buildXlsx, fileName } from './export.js';
 
 const $ = (s) => document.querySelector(s);
 const P1L = ['A', 'B', 'C', 'D'];
@@ -15,10 +15,13 @@ function show(id) {
   if (id === 'scan') startCamera(); else stopLoop();
   if (id === 'history') renderHistory();
   if (id === 'settings') renderSettings();
+  if (id === 'exams') renderExams();
 }
 document.querySelectorAll('.back').forEach((b) => b.addEventListener('click', () => show('scan')));
 $('#btnHistory').addEventListener('click', () => show('history'));
 $('#btnSettings').addEventListener('click', () => show('settings'));
+
+document.querySelectorAll('.open-exams, #btnExam').forEach((b) => b.addEventListener('click', () => show('exams')));
 
 let toastTimer;
 function toast(msg, ms = 2500) {
@@ -34,10 +37,19 @@ function updateBadge() {
   $('#badge').textContent = n;
 }
 
+/** Tên đợt đang chấm ở các màn hình (ẩn khi dùng Google Sheets) */
+function updateExam() {
+  const local = store.isLocal(), { name } = store.currentExam();
+  $('#btnExam').textContent = `Đợt: ${name} ▾`;
+  document.querySelectorAll('.exam-name').forEach((e) => { e.textContent = name; });
+  $('#btnExam').hidden = $('#setExam').hidden = $('#histExam').hidden = !local;
+}
+
 function updateBanner() {
+  updateExam();
   const b = $('#setupBanner');
   const msgs = [];
-  if (!store.getAnswerKeys()) msgs.push('Chưa có file đáp án.');
+  if (!store.getAnswerKeys()) msgs.push(store.isLocal() ? 'Đợt này chưa có file đáp án.' : 'Chưa có file đáp án.');
   if (!store.isLocal() && !store.getSettings().url) msgs.push('Chưa kết nối Google Sheets.');
   b.hidden = !msgs.length;
   b.innerHTML = msgs.length ? `${msgs.join(' ')}<br><button id="goSettings">Mở Cài đặt</button>` : '';
@@ -365,7 +377,8 @@ $('#btnSave').addEventListener('click', () => {
     return;
   }
   navigator.storage?.persist?.().catch(() => {}); // xin trình duyệt đừng tự dọn dữ liệu
-  toast(`Đã lưu SBD ${rec.sbd}: ${rec.total} điểm`);
+  const examName = store.currentExam().name;
+  toast(`Đã lưu SBD ${rec.sbd}: ${rec.total} điểm${examName ? ` (${examName})` : ''}`);
   cur = null;
   show('scan');
   store.flushQueue(updateBadge).then(({ failed }) => {
@@ -380,6 +393,11 @@ function renderMode() {
   document.querySelectorAll('input[name=mode]').forEach((r) => { r.checked = r.value === mode; });
   $('#sheetsForm').hidden = mode !== 'sheets';
   $('#localNote').hidden = mode !== 'local';
+  updateExam();
+  const ak = store.getAnswerKeys();
+  $('#csvStatus').textContent = ak
+    ? `Đang dùng: ${ak.name} — ${Object.keys(ak.keys).length} mã đề (${Object.keys(ak.keys).slice(0, 6).join(', ')}…)`
+    : 'Chưa tải file đáp án.';
 }
 document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', () => {
   store.setSettings({ ...store.getSettings(), mode: r.value });
@@ -390,10 +408,6 @@ function renderSettings() {
   renderMode();
   $('#setUrl').value = s.url;
   $('#setKey').value = s.key;
-  const ak = store.getAnswerKeys();
-  $('#csvStatus').textContent = ak
-    ? `Đang dùng: ${ak.name} — ${Object.keys(ak.keys).length} mã đề (${Object.keys(ak.keys).slice(0, 6).join(', ')}…)`
-    : 'Chưa tải file đáp án.';
   $('#pingStatus').textContent = '';
 }
 $('#csvFile').addEventListener('change', async (e) => {
@@ -428,12 +442,52 @@ $('#btnPing').addEventListener('click', async () => {
   }
 });
 
+// ================= đợt kiểm tra =================
+function renderExams() {
+  const cur = store.currentExam().id, exams = store.getExams();
+  $('#examList').replaceChildren(...exams.map((ex) => {
+    const n = store.countRecords(ex.id), ak = store.getAnswerKeys(ex.id);
+    const li = document.createElement('li');
+    li.classList.toggle('on', ex.id === cur);
+    li.innerHTML = `<button class="pick"><b></b><br><span class="muted"></span></button>
+      <div class="ops"><button class="ren">Đổi tên</button><button class="del">Xoá đợt</button></div>`;
+    // tên đợt, tên file do người dùng nhập → textContent
+    li.querySelector('b').textContent = ex.name + (ex.id === cur ? ' (đang chấm)' : '');
+    li.querySelector('.muted').textContent = `${n} phiếu · ${ak ? `Đáp án: ${ak.name}` : 'Chưa có file đáp án'}`;
+    li.querySelector('.pick').onclick = () => { store.selectExam(ex.id); show('scan'); toast(`Đang chấm: ${ex.name}`); };
+    li.querySelector('.ren').onclick = () => {
+      const name = prompt('Tên đợt kiểm tra', ex.name);
+      if (name !== null) tryExam(() => store.renameExam(ex.id, name.slice(0, 40)));
+    };
+    const del = li.querySelector('.del');
+    del.disabled = exams.length < 2;
+    del.onclick = () => {
+      if (confirm(`Xoá đợt "${ex.name}" cùng file đáp án và ${n} phiếu đã chấm? Không khôi phục được. Hãy chắc chắn đã tải file Excel về.`)) {
+        tryExam(() => store.deleteExam(ex.id));
+      }
+    };
+    return li;
+  }));
+}
+function tryExam(fn) {
+  try { fn(); renderExams(); return true; } catch (e) { toast(e.message, 4000); return false; }
+}
+$('#examForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = $('#examName');
+  if (!tryExam(() => store.addExam(input.value))) return;
+  input.value = '';
+  show('settings'); // đợt mới cần file đáp án
+  toast(`Đã tạo đợt "${store.currentExam().name}". Hãy tải file đáp án của đợt này.`, 4000);
+});
+
 // ================= lịch sử =================
 function renderHistory() {
+  updateExam();
   const h = store.getHistory();
   const local = store.isLocal();
   const unsent = h.filter((r) => r.status !== 'sent').length;
-  $('#histSummary').textContent = `${h.length} phiếu trên máy này${local ? '' : ` · ${unsent} chưa gửi`}`;
+  $('#histSummary').textContent = `${h.length} phiếu ${local ? 'trong đợt này' : 'trên máy này'}${local ? '' : ` · ${unsent} chưa gửi`}`;
   $('#btnExport').disabled = $('#btnClearAll').disabled = !h.length;
   $('#btnFlush').hidden = $('#btnClearSent').hidden = local;
   $('#btnClearAll').hidden = !local;
@@ -448,8 +502,7 @@ function renderHistory() {
 }
 $('#btnExport').addEventListener('click', async () => {
   try {
-    const d = new Date(), p = (n) => String(n).padStart(2, '0');
-    const name = `Diem_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.xlsx`;
+    const name = fileName(store.currentExam().name);
     const file = new File([buildXlsx(store.getHistory())], name,
       { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     // iPhone mở app từ màn hình chính không tải file trực tiếp ổn định → dùng bảng chia sẻ (Lưu vào Tệp)
@@ -467,7 +520,7 @@ $('#btnExport').addEventListener('click', async () => {
   }
 });
 $('#btnClearAll').addEventListener('click', () => {
-  if (confirm(`Xoá toàn bộ ${store.getHistory().length} phiếu trên máy này? Không khôi phục được. Hãy chắc chắn đã tải file Excel về.`)) {
+  if (confirm(`Xoá ${store.getHistory().length} phiếu của đợt "${store.currentExam().name}"? Không khôi phục được. Hãy chắc chắn đã tải file Excel về.`)) {
     store.clearAll(); renderHistory();
   }
 });

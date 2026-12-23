@@ -29,6 +29,7 @@
         </button>
       </div>
     </header>
+    <button id="btnExam" class="exam-pill" title="Đổi đợt kiểm tra" hidden></button>
     <div id="setupBanner" class="banner" hidden></div>
     <footer class="bottombar">
       <div id="status" class="status">Đang mở camera…</div>
@@ -85,6 +86,7 @@
     <div class="page-body">
       <div class="card">
         <h3>1. File đáp án (CSV)</h3>
+        <p id="setExam" class="exam-line"><span>Đợt: <b class="exam-name"></b></span> <button class="open-exams">Đổi đợt</button></p>
         <p class="muted">Các cột: MaDe, I.1…I.24, II.1a…II.4d. File chỉ lưu trên máy này.</p>
         <input type="file" id="csvFile" accept=".csv,text/csv">
         <p id="csvStatus" class="muted"></p>
@@ -124,14 +126,35 @@
       <span></span>
     </header>
     <div class="page-body">
+      <p id="histExam" class="exam-line"><span>Đợt: <b class="exam-name"></b></span> <button class="open-exams">Đổi đợt</button></p>
       <div class="row">
         <button id="btnExport" class="primary">Tải file Excel</button>
         <button id="btnFlush">Gửi phiếu chưa gửi</button>
         <button id="btnClearSent">Xoá phiếu đã gửi</button>
-        <button id="btnClearAll">Xoá tất cả</button>
+        <button id="btnClearAll">Xoá phiếu của đợt này</button>
       </div>
       <p id="histSummary" class="muted"></p>
       <ul id="histList" class="hist"></ul>
+    </div>
+  </section>
+
+  <!-- ========== ĐỢT KIỂM TRA ========== -->
+  <section id="exams" class="screen page">
+    <header class="pagebar">
+      <button class="text-btn back">‹ Quay lại</button>
+      <h2>Đợt kiểm tra</h2>
+      <span></span>
+    </header>
+    <div class="page-body">
+      <form id="examForm" class="card">
+        <h3>Tạo đợt mới</h3>
+        <div class="exam-add">
+          <input id="examName" type="text" maxlength="40" placeholder="Ví dụ: Giữa kỳ 1" autocomplete="off">
+          <button class="primary">Tạo</button>
+        </div>
+      </form>
+      <p class="muted">Chạm vào một đợt để chấm đợt đó. Mỗi đợt có file đáp án và danh sách điểm riêng.</p>
+      <ul id="examList" class="exams"></ul>
     </div>
   </section>
 

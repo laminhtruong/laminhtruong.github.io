@@ -1,5 +1,5 @@
 // Lưu sẵn giao diện app để mở được khi mất mạng. Đổi VERSION khi cập nhật app.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/omr.js', 'js/grading.js',
   'js/store.js', 'js/export.js', 'js/template.js', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', (e) => {

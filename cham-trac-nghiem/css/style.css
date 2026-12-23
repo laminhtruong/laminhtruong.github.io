@@ -144,6 +144,24 @@ label.option input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }
 .savebar { padding: 10px 12px calc(10px + var(--safe-b)); background: #fff; border-top: 1px solid var(--line); }
 .savebar button { width: 100%; padding: 14px; font-size: 16px; }
 
+/* ---------- Đợt kiểm tra ---------- */
+.exam-pill {
+  position: relative; z-index: 2; align-self: flex-start; margin: 0 12px 8px; padding: 7px 14px; max-width: calc(100% - 24px);
+  border: 0; border-radius: 99px; background: rgba(255,255,255,.92); color: var(--ink); font-size: 14px; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.exam-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+.exam-line span, .exams .pick { min-width: 0; overflow-wrap: anywhere; }
+.exam-line button { flex: none; padding: 6px 12px; }
+.exam-add { display: flex; gap: 8px; }
+.exam-add input { flex: 1; min-width: 0; }
+.exams { list-style: none; padding: 0; margin: 0; }
+.exams li { background: #fff; border: 2px solid transparent; border-radius: 12px; margin-bottom: 8px; padding: 4px 12px 10px; }
+.exams li.on { border-color: var(--brand); }
+.exams .pick { display: block; width: 100%; border: 0; background: none; padding: 8px 0; text-align: left; }
+.exams .ops { display: flex; gap: 8px; }
+.exams .ops button { padding: 6px 12px; font-size: 14px; }
+
 /* ---------- Lịch sử ---------- */
 .hist { list-style: none; padding: 0; margin: 0; }
 .hist li { background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }

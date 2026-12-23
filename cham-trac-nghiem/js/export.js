@@ -17,6 +17,14 @@ const COLS = [ // [tiêu đề, độ rộng, kiểu (chỉ số trong cellXfs),
 ];
 const HEADER_STYLE = 1;
 
+/** Tên đợt + thời điểm → tên file không dấu, vd "Diem_Giua_ky_1_2026-12-23_0930.xlsx" */
+export function fileName(examName, d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  const slug = examName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  return `${['Diem', slug].filter(Boolean).join('_')}_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.xlsx`;
+}
+
 /** Ngày giờ địa phương → số ngày của Excel */
 const excelDate = (d) => (d.getTime() - d.getTimezoneOffset() * 60000) / 86400000 + 25569;
 
